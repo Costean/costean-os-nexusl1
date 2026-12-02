@@ -1,4 +1,4 @@
-// Costean OS (NexusL1) v1.0.4.4-costean.10 web UI: screenshots + checks against the DEMO mock only (never a real miner).
+// Costean OS (NexusL1) v1.0.4.4-costean.11 web UI: screenshots + checks against the DEMO mock only (never a real miner).
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process'; import fs from 'node:fs';
 const OUT = process.env.SCREENS || 'shots/main'; fs.mkdirSync(OUT, { recursive: true });
@@ -6,7 +6,7 @@ let fail = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (
 async function withMock(scenario, port, fn, extraEnv = {}) {
   const srv = spawn('node', ['e2e/mock-server.mjs'], { stdio: 'ignore', env: { ...process.env, PORT: String(port), SCENARIO: scenario, ...extraEnv } });
   await new Promise(r => setTimeout(r, 700)); const URL = `http://127.0.0.1:${port}/`;
-  const v = await (await fetch(URL + 'version.json')).json(); if (v.www !== (extraEnv.SERVED_WWW_VERSION || '1.0.4.4-costean.10')) throw new Error('port ' + port + ' is serving another build: ' + v.www);
+  const v = await (await fetch(URL + 'version.json')).json(); if (v.www !== (extraEnv.SERVED_WWW_VERSION || '1.0.4.4-costean.11')) throw new Error('port ' + port + ' is serving another build: ' + v.www);
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
   try { await fn(browser, URL); } finally { await browser.close(); srv.kill(); }
 }
@@ -21,7 +21,7 @@ await withMock('normal', 8491, async (browser, URL) => {
   const shots = [
     ['web-01-dashboard', 'dashboard', async p => { const t = await p.textContent('body'); const mx = await p.textContent('[data-testid=matrix]');
       return t.includes('MH/s') && !t.includes('TH/s') && (await p.locator('.chip').count()) === 0 && /^5[67]\.\d/.test(await p.textContent('[data-testid=board-temp]')) && (await p.textContent('[data-testid=chip-count]')).includes('6 × BM1491')
-        && (await p.textContent('.pill.mono')).includes('×6') && !/×\s?4|4 chips|Chip [1-6]|hottest|Chip max/.test(t) && !/(^|[^0-9])0\.0\s*°C/.test(mx) && (await p.textContent('[data-testid=ui-version]')).includes('1.0.4.4-costean.10') && t.includes('VR temp')
+        && (await p.textContent('.pill.mono')).includes('×6') && !/×\s?4|4 chips|Chip [1-6]|hottest|Chip max/.test(t) && !/(^|[^0-9])0\.0\s*°C/.test(mx) && (await p.textContent('[data-testid=ui-version]')).includes('1.0.4.4-costean.11') && t.includes('VR temp')
         && (await p.locator('[data-testid=summary-strip]').count()) === 1 && /^\d+/.test(await p.textContent('[data-testid=health-score]')) && (await p.textContent('[data-testid=insights]')).includes('All checks passed') && (await p.textContent('[data-testid=pool-split-card]')).includes('% loss'); }],
     ['web-02-mining', 'mining', async p => (await p.textContent('[data-testid=mode-pill]')).includes('STOCK | 1300 MHz | 1300 mV')],
     ['web-02b-profiles', 'profiles', async p => (await p.textContent('[data-testid=active-profile]')) === 'Stock' && (await p.textContent('[data-testid=profile-eco]')).includes('1100') && (await p.textContent('[data-testid=profile-turbo]')).includes('1350') && await p.locator('[data-testid=apply-stock]').isDisabled()],
@@ -48,12 +48,18 @@ await withMock('normal', 8491, async (browser, URL) => {
   await page.click('text=Cancel'); await page.waitForTimeout(300); ok((await writes(URL)).length === 0, 'cancel sends nothing');
   await page.selectOption('[data-testid=freq]', '1200'); await page.click('[data-testid=apply-tune]'); await confirm(page);
   let w = await writes(URL); ok(w.length === 1 && w[0].method === 'PATCH' && w[0].path === '/api/system' && w[0].body.frequency === 1200 && Array.isArray(w[0].body.pools) && w[0].body.pools[0].url === 'demo-ltc-pool.example' && !('password' in w[0].body.pools[0]), 'tuning PATCH carries change + unchanged pools, no password');
-  // pools: add a fallback, switch to dual pool 70/30
+  // pools: add a fallback (auto-switches on when a host is typed), switch to split 70/30
   await page.goto(URL + '#/pools'); await page.waitForTimeout(1000);
-  await page.fill('[data-testid=pool-2] input >> nth=0', 'demo-backup.example'); await page.fill('[data-testid=pool-2] input >> nth=2', 'ltc1qDEMOdemo.backup');
-  await page.selectOption('[data-testid=mode-select]', { index: 1 }); await page.fill('[data-testid=bal-range]', '70'); await page.waitForTimeout(200);
-  await page.click('[data-testid=save-pools]'); await page.waitForSelector('[data-testid=confirm]'); await page.screenshot({ path: `${OUT}/web-12-pools-confirm.png` }); await page.click('[data-testid=confirm-ok]'); await page.waitForTimeout(700);
-  w = await writes(URL); const pw = w[w.length - 1]; ok(pw.path === '/api/system' && pw.body.poolMode === 1 && pw.body.poolBalance === 70 && pw.body.pools.length === 2 && pw.body.pools[1].url === 'demo-backup.example' && !('password' in pw.body.pools[0]), 'dual pool PATCH: 2 pools, poolMode 1, poolBalance 70');
+  ok((await page.locator('[data-testid=pool-on-2]').isChecked()) === false, 'pools: empty fallback card starts switched off');
+  await page.fill('[data-testid=host-2]', 'demo-backup.example'); await page.dispatchEvent('[data-testid=host-2]', 'change'); await page.fill('[data-testid=user-2]', 'ltc1qDEMOdemo.backup');
+  ok(await page.locator('[data-testid=pool-on-2]').isChecked(), 'pools: typing a host switches the card on');
+  await page.click('[data-testid=mode-multi]'); await page.fill('[data-testid=split-1]', '70'); await page.fill('[data-testid=split-2]', '30'); await page.waitForTimeout(200);
+  ok((await page.textContent('[data-testid=split-total]')).trim() === '100%', 'pools: split total 100%');
+  await page.click('[data-testid=save-pools]'); await page.waitForSelector('[data-testid=confirm]'); await page.screenshot({ path: `${OUT}/web-12-pools-confirm.png` }); await page.click('[data-testid=confirm-ok]'); await page.waitForTimeout(900);
+  w = await writes(URL); const pw = w.filter(x => x.path === '/api/system').pop();
+  ok(pw.body.poolMode === 1 && pw.body.poolBalance === 70 && pw.body.pools.length === 2 && pw.body.pools[1].url === 'demo-backup.example' && JSON.stringify(pw.body.pools.map(p => p.weight)) === '[70,30]' && !('password' in pw.body.pools[0]) && pw.body.restartRequired === 1, 'split PATCH: 2 pools, poolMode 1, poolBalance 70 + weights 70/30, restartRequired');
+  await page.waitForSelector('[data-testid=confirm]'); ok((await page.textContent('[data-testid=confirm]')).includes('Restart the miner now'), 'pools: asks to restart after a pool-count/mode change'); await page.click('[data-testid=confirm] button:text-is("Cancel")'); await page.waitForTimeout(300);
+  ok(!(await writes(URL)).some(x => x.path === '/api/system/restart'), 'pools: Cancel on the restart prompt sends no restart');
   // alerts: toggle + webhook -> POST /api/alert/update with stock field names
   await page.goto(URL + '#/influx'); await page.waitForTimeout(1200);
   await page.fill('[data-testid=webhook]', 'https://discord.com/api/webhooks/123/DEMO'); await page.check('text=New best difficulty'); await page.click('[data-testid=save-alert]'); await confirm(page);
@@ -123,10 +129,52 @@ await withMock('factory', 8492, async (browser, URL) => {
   const p = await (await browser.newContext({ viewport: { width: 1440, height: 960 } })).newPage(); await p.goto(URL + '#/pools'); await p.waitForTimeout(2500);
   ok((await p.locator('[data-testid=factory-addr]').count()) === 1, 'factory: warns about stock default payout address');
 });
-await withMock('multi4', 8493, async (browser, URL) => {
-  const p = await (await browser.newContext({ viewport: { width: 1440, height: 960 } })).newPage(); await p.goto(URL + '#/pools'); await p.waitForTimeout(2500);
-  ok((await p.locator('[data-testid=extra-pools]').count()) === 1 && (await p.locator('[data-testid=pool-3]').count()) === 0, 'old 4-pool config: warns and shows only 2 pools');
-  await p.screenshot({ path: `${OUT}/web-15-pools-old-multipool.png`, fullPage: true });
+await withMock('multi4mixed', 8493, async (browser, URL) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 960 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.goto(URL + '#/pools'); await p.waitForTimeout(2500);
+  ok((await p.locator('[data-testid=pool-1], [data-testid=pool-2], [data-testid=pool-3], [data-testid=pool-4]').count()) === 4 && (await p.locator('[data-testid=extra-pools]').count()) === 0, '4 pools: four cards, no "only 2 pools" warning');
+  ok((await p.locator('[data-testid=split-editor]').count()) === 1 && (await p.textContent('[data-testid=split-total]')).trim() === '100%', '4 pools: split editor shows total 100%');
+  ok(JSON.stringify(await Promise.all([1, 2, 3, 4].map(n => p.inputValue(`[data-testid=split-${n}]`)))) === '["40","30","20","10"]', '4 pools: percentages read from the firmware weights');
+  ok(JSON.stringify(await Promise.all([1, 2, 3, 4].map(n => p.inputValue(`[data-testid=proto-${n}]`)))) === '["v1","v2","tls","v1"]', '4 pools: protocol selectors show V1 / V2 / TLS / V1');
+  ok((await p.locator('[data-testid=sv2-2]').count()) === 1 && (await p.locator('[data-testid=sv2-1]').count()) === 0 && (await p.textContent('[data-testid=sv2-2]')).includes('experimental'), '4 pools: V2 fields only on the V2 pool, labelled experimental');
+  ok((await p.textContent('[data-testid=live-2]')).includes('SV2') && (await p.textContent('[data-testid=live-3]')).includes('🔒'), '4 pools: live status shows SV2 and the TLS lock');
+  ok(!(await p.locator('[data-testid=save-pools]').isDisabled()) && (await p.locator('[data-testid=restart-banner]').count()) === 0, '4 pools: untouched = save enabled, no restart banner');
+  await p.screenshot({ path: `${OUT}/web-20-pools-4-split.png`, fullPage: true });
+  await p.locator('[data-testid=pool-2]').screenshot({ path: `${OUT}/web-21-pool-v2-fields.png` });
+  await p.locator('[data-testid=pool-3]').screenshot({ path: `${OUT}/web-22-pool-tls.png` });
+  // validation: total 95% blocks the save; a bad V2 key blocks the save
+  await p.fill('[data-testid=split-4]', '5'); await p.waitForTimeout(200);
+  ok((await p.textContent('[data-testid=split-err]')).includes('95%') && await p.locator('[data-testid=save-pools]').isDisabled() && (await p.textContent('[data-testid=split-total]')).trim() === '95%', 'validation: total 95% shows an error and blocks save');
+  await p.click('[data-testid=make-100]'); await p.waitForTimeout(200); ok((await p.textContent('[data-testid=split-total]')).trim() === '100%' && !(await p.locator('[data-testid=save-pools]').isDisabled()), 'validation: "Make it 100%" fixes it');
+  await p.fill('[data-testid=split-3]', '45'); await p.fill('[data-testid=sv2key-2]', 'not a key!'); await p.waitForTimeout(200);
+  ok((await p.textContent('[data-testid=pool-err-2]')).includes('Base58') && (await p.textContent('[data-testid=split-err]')).includes('%') && await p.locator('[data-testid=save-pools]').isDisabled(), 'validation: bad key + total != 100 show errors, save blocked');
+  await p.screenshot({ path: `${OUT}/web-23-pools-validation-error.png`, fullPage: true });
+  await p.click('[data-testid=revert-pools]'); await p.waitForTimeout(400);
+  // V1 -> V2 on pool 4: restart banner + tag; save sends protocol 1 and the key, then offers a restart
+  await p.selectOption('[data-testid=proto-4]', 'v2'); await p.waitForTimeout(200);
+  ok((await p.locator('[data-testid=proto-restart-4]').count()) === 1 && (await p.textContent('[data-testid=restart-banner]')).includes('pool 4 changes protocol'), 'protocol switch V1->V2: restart note + banner');
+  await p.fill('[data-testid=sv2key-4]', '9auqWEzQDVyd2oe1JVGFLMLHZtCo2FFqZwtKA5gd9xbuEu7PH72'); await p.selectOption('[data-testid=sv2chan-4]', '1');
+  await p.screenshot({ path: `${OUT}/web-24-protocol-switch-v2.png`, fullPage: true });
+  await p.click('[data-testid=save-pools]'); await confirm(p);
+  let w = await writes(URL); const pw = w.filter(x => x.path === '/api/system').pop();
+  ok(JSON.stringify(pw.body.pools.map(q => q.protocol)) === '[0,1,0,1]' && pw.body.pools[3].sv2ChannelType === 1 && pw.body.pools[3].tls === false && JSON.stringify(pw.body.pools.map(q => q.weight)) === '[40,30,20,10]' && pw.body.pools.every(q => !('password' in q)) && pw.body.restartRequired === 1 && pw.body.poolMode === 1, 'save: protocols 0/1/0/1, channel standard on pool 4, weights 40/30/20/10, no passwords, restartRequired');
+  await p.waitForSelector('[data-testid=confirm]'); await p.click('[data-testid=confirm-ok]'); await p.waitForTimeout(500);
+  ok((await writes(URL)).some(x => x.path === '/api/system/restart' && x.method === 'POST'), 'protocol switch: confirming the prompt sends the restart');
+  // move + switch off: order follows the cards, sourceIndex is kept, the pool count change asks for a restart
+  await p.goto(URL + '#/pools'); await p.waitForTimeout(1500);
+  await p.click('[data-testid=up-2]'); await p.waitForTimeout(150); await p.click('[data-testid=pool-on-4]'); await p.waitForTimeout(200);
+  ok(JSON.stringify(await Promise.all([1, 2, 3].map(n => p.inputValue(`[data-testid=split-${n}]`)))) !== '[]' && (await p.textContent('[data-testid=split-total]')).trim() === '100%', 'switching a pool off keeps the total at 100%');
+  await p.click('[data-testid=save-pools]'); await p.waitForSelector('[data-testid=confirm]'); const txt = await p.textContent('[data-testid=confirm]'); ok(txt.includes('Removed from the miner') && txt.includes('Restart needed'), 'save summary lists removed pool and restart need'); await p.click('[data-testid=confirm] button:text-is("Cancel")'); await p.waitForTimeout(300);
+  // profiles do not wipe the pool block
+  const before = (await (await fetch(URL + 'api/system/info')).json()).pools.map(q => ({ url: q.url, protocol: q.protocol, w: q.weight }));
+  await p.goto(URL + '#/profiles'); await p.waitForTimeout(1200); const n0 = (await writes(URL)).filter(x => x.path === '/api/system').length; await p.click('[data-testid=apply-eco]'); await confirm(p);
+  const pr = (await writes(URL)).filter(x => x.path === '/api/system'); const last = pr[pr.length - 1];
+  ok(pr.length === n0 + 1 && last.body.frequency === 1100 && last.body.poolMode === 1 && last.body.pools.length === 4 && JSON.stringify(last.body.pools.map(q => ({ url: q.url, protocol: q.protocol, w: q.weight }))) === JSON.stringify(before.map(q => ({ ...q }))) && last.body.pools.every(q => !('password' in q)), 'profile write keeps all 4 pools (urls, protocols, weights, no password)');
+  const after = (await (await fetch(URL + 'api/system/info')).json()); ok(after.stratum.poolMode === 1 && after.pools.length === 4 && after.pools[1].protocol === 1 && after.pools[1].sv2AuthorityPubkey.length > 40, 'miner state after the profile write still has 4 pools, SV2 key kept');
+  // mobile
+  const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 2 }); const m = await mctx.newPage(); await m.goto(URL + '#/pools'); await m.waitForTimeout(2200);
+  ok(await noOverflow(m), 'mobile pools (4 pools): no horizontal overflow'); await m.screenshot({ path: `${OUT}/web-25-mobile-pools.png`, fullPage: true });
+  ok(errs.length === 0, 'pools: no page errors ' + errs.join(' | '));
 });
 await withMock('hot', 8494, async (browser, URL) => {
   const p = await (await browser.newContext({ viewport: { width: 1440, height: 960 } })).newPage(); await p.goto(URL); await p.waitForTimeout(2500);
@@ -141,7 +189,7 @@ await withMock('normal', 8495, async (browser, URL) => {
 await withMock('normal', 8496, async (browser, URL) => {
   const p = await (await browser.newContext()).newPage(); await p.goto(URL); await p.waitForTimeout(6000);
   const s = await (await fetch(URL + '__served')).json();
-  ok(s.index === 2 && (await p.evaluate(() => sessionStorage.getItem('costean.wwwReload'))) === '1.0.4.4-costean.11', 'version reload: other www version on the miner, reloaded exactly once (index loads ' + s.index + ')');
-  ok((await p.textContent('[data-testid=ui-version]')).includes('1.0.4.4-costean.10'), 'version reload: page still works after reload');
-}, { SERVED_WWW_VERSION: '1.0.4.4-costean.11' });
+  ok(s.index === 2 && (await p.evaluate(() => sessionStorage.getItem('costean.wwwReload'))) === '1.0.4.4-costean.12', 'version reload: other www version on the miner, reloaded exactly once (index loads ' + s.index + ')');
+  ok((await p.textContent('[data-testid=ui-version]')).includes('1.0.4.4-costean.11'), 'version reload: page still works after reload');
+}, { SERVED_WWW_VERSION: '1.0.4.4-costean.12' });
 console.log(fail ? `${fail} FAILED` : 'ALL OK'); process.exit(fail ? 1 : 0);

@@ -17,7 +17,7 @@ describe('multi-pool split', () => {
     expect(splitError([60, 50], MODE_FAILOVER)).toBeNull();
   });
   it('saves like the stock UI: poolMode 1, 2 pools -> poolBalance, 3-4 -> weight', () => {
-    const two = splitPatch(MODE_MULTI, [P(1), P(2)], [70, 30], 50); expect(two.poolMode).toBe(1); expect(two.poolBalance).toBe(70); expect(two.pools.map(p => p.weight)).toEqual([25, 25]);
+    const two = splitPatch(MODE_MULTI, [P(1), P(2)], [70, 30], 50); expect(two.poolMode).toBe(1); expect(two.poolBalance).toBe(70); expect(two.pools.map(p => p.weight)).toEqual([70, 30]);   // balance and weights kept in step
     const four = splitPatch(MODE_MULTI, [P(1), P(2), P(3), P(4)], [40, 30, 20, 10], 63); expect(four.poolMode).toBe(1); expect(four.poolBalance).toBe(63); expect(four.pools.map(p => p.weight)).toEqual([40, 30, 20, 10]);
     const one = splitPatch(MODE_MULTI, [P(1)], [100], 50); expect(one.pools[0].weight).toBe(100);
     const fo = splitPatch(MODE_FAILOVER, [P(1, 40), P(2, 30)], [70, 30], 55); expect(fo).toMatchObject({ poolMode: 0, poolBalance: 55 }); expect(fo.pools.map(p => p.weight)).toEqual([40, 30]);

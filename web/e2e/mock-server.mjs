@@ -14,6 +14,7 @@ const S = { frequency: 1300, coreVoltage: 1300, hostname: 'nexus', ssid: 'DEMO-W
 // Multi-pool scenarios (stock firmware poolMode 1): multi4 = 4 pools by weight, multi2 = 2 pools by poolBalance, differr = multi4 with pool 3 poolDiffErr.
 const demoPool = (n, w) => ({ url: `demo-pool-${n}.example`, port: 3333 + n, user: `ltc1qDEMOdemoDEMOdemo.nexusl1`, enonceSubscribe: 0, tls: 0, protocol: 0, sv2AuthorityPubkey: '', sv2ChannelType: 0, weight: w });
 if (SCEN === 'multi4' || SCEN === 'differr') { S.poolMode = 1; S.pools = [demoPool(1, 40), demoPool(2, 30), demoPool(3, 20), demoPool(4, 10)]; }
+if (SCEN === 'multi4mixed') { S.poolMode = 1; S.pools = [demoPool(1, 40), { ...demoPool(2, 30), protocol: 1, sv2AuthorityPubkey: '9auqWEzQDVyd2oe1JVGFLMLHZtCo2FFqZwtKA5gd9xbuEu7PH72', sv2ChannelType: 0, port: 3354 }, { ...demoPool(3, 20), tls: 1, port: 4333 }, demoPool(4, 10)]; }
 if (SCEN === 'multi2') { S.poolMode = 1; S.poolBalance = 70; S.pools = [demoPool(1, 25), demoPool(2, 25)]; }
 const DIFF_ERR = SCEN === 'differr' ? [2] : [];
 /** What the firmware reports per pool: allocation follows poolMode/poolBalance/weights over connected pools (mirrors stratum_manager_dual_pool). */
@@ -22,7 +23,7 @@ function stratumPools(hr) {
   const alloc = S.poolMode !== 1 ? ps.map((_, k) => k === 0 ? 100 : 0) : n === 2 ? [S.poolBalance, 100 - S.poolBalance] : (() => { const t = ps.reduce((a, p) => a + (+p.weight || 0), 0) || 1; return ps.map(p => +((+p.weight || 0) / t * 100).toFixed(1)); })();
   const up = Math.floor((Date.now() - t0) / 2000);
   return ps.map((p, k) => ({ connected: conn[k], poolDiffErr: DIFF_ERR.includes(k), poolDifficulty: DIFF_ERR.includes(k) ? 512 : 65536, networkDifficulty: 9.5e7, allocation: alloc[k], hashRate: +(hr * alloc[k] / 100).toFixed(2),
-    accepted: Math.round((4812 + up) * alloc[k] / 100), rejected: alloc[k] ? Math.max(0, Math.round(7 * alloc[k] / 100)) : 0, bestDiff: alloc[k] ? 4.1e6 * (1 + k * 0.3) : 0, pingRtt: 31.2 + k * 9.4, pingLoss: 0, active: true }));
+    accepted: Math.round((4812 + up) * alloc[k] / 100), rejected: alloc[k] ? Math.max(0, Math.round(7 * alloc[k] / 100)) : 0, bestDiff: alloc[k] ? 4.1e6 * (1 + k * 0.3) : 0, pingRtt: 31.2 + k * 9.4, pingLoss: 0, active: true, activeProtocol: +p.protocol === 1 ? 1 : 0, encrypted: +p.protocol === 1 || +p.tls === 1 }));
 }
 function info() {
   const up = Math.floor((Date.now() - t0) / 1000) + 3600 * 20 + 360;

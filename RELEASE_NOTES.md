@@ -1,34 +1,20 @@
-# Costean OS for the BitLuck Nexus L1, v1.0.4.4-costean.10 (experimental)
+# Costean OS for the BitLuck Nexus L1, v1.0.4.4-costean.11 (experimental)
 
-LCD colour release. The LCD now uses the same copper **Lode** colours as the web UI instead of the old blue.
+Pools release. Only the web UI changed: the Pools & Stratum page now supports up to 4 pools and a protocol choice per pool. The app image (mining firmware and LCD) is byte-for-byte the costean.10 one. There is no auto-tune.
 
-- **LCD:** the 9 built-in screen images are redrawn from the same source (`tools/lcd/lcd-bgmain.cpp`) with only the palette swapped to the web UI's Lode colours:
-
-  | Role | costean.9 (blue) | costean.10 (Lode) |
-  | --- | --- | --- |
-  | Screen background | `#070B1C` | `#0A0B0E` |
-  | Card fill | `#10173A` | `#181B21` |
-  | Splash / portal card | `#0C1230` | `#121418` |
-  | Card border | `#2E3B78` | `#343842` |
-  | Card accent (default) | `#46549E` | `#4A505C` |
-  | Text | `#EAF0FF` | `#F3EDE4` |
-  | Muted text | `#8D98CC` | `#8E939C` |
-  | Accent (gauge, logo, accent bars) | `#4FE3FF` | `#EE8A4C` copper |
-  | Accent 2 ("OS", bars) | `#2F7BFF` | `#D9733A` deep copper |
-  | Secondary | `#5B8CFF` | `#3FD8C2` teal |
-  | Ice | `#8CD6FF` | `#7FE6D6` |
-  | OK / stock | `#5CF2A6` | `#86E39A` |
-  | Warning | `#FFC75A` | `#FFB547` |
-  | Block found gold | `#FFD66B` | `#F6CB6E` |
-
-  The uptime text colour (one 32-bit colour constant, read only by that label) goes from `#8D98CC` to `#8E939C`. Same layout, sizes, positions and text as costean.9.
-- **Unchanged:** stock BitLuck nexus.v1.0.4.4 mining, ASIC, power, fan and protection code; stock defaults 1300 MHz / 1300 mV; 6x BM1491; partition layout. The live values drawn by the firmware keep their own colours (white / light grey), and the red overheat box is drawn by the firmware.
-- **Web UI:** unchanged apart from the version label (costean.10).
-- **Install:** OTA-upload `esp-miner-NexusL1.bin`, wait for the reboot, then `www.bin`. Over USB, flash the factory image at 0x0 (this resets settings).
+- **4-pool split:** Failover (primary + fallback) or Split. In Split mode each pool gets a whole-number percentage and the total must be 100. Two pools are saved as the firmware's `poolBalance` (1-99) plus matching weights; three or four pools are saved as per-pool `weight`. Pool order is the failover order. "Even split" and "Make it 100%" helpers, a preview bar and live per-pool status (connection, SV1/SV2, lock, % of work now, ping, difficulty) are included.
+- **Stratum V2 is experimental and untested on the NexusL1.** Keep a Stratum V1 pool as the fallback.
+- **Protocol per pool:** Stratum V1, Stratum V1 over TLS, or Stratum V2 (experimental), using the stock fields `protocol`, `tls`, `enonceSubscribe`, `sv2AuthorityPubkey`, `sv2ChannelType`. V2 shows an optional authority key (format check only) and a channel type. V1 stays the fallback; the page warns if all enabled pools are V2.
+- **Restart rule (as in the stock UI):** a restart is needed when the pool count changes, a pool's protocol changes in its slot, or the pool mode changes. The page sends `restartRequired` and asks before restarting. Weight and balance changes apply immediately.
+- **Pool off:** the stock API has no per-pool on/off flag, so a pool switched off is removed from the miner on save.
+- **Profiles and schedules:** keep working; they re-send the current pool block unchanged (covered by tests).
+- **Unchanged:** default pool and stratum user, mining/ASIC/power/fan code, LCD, partition layout.
+- **Limitations:** 3-4 pool weights are the stock "relative share of jobs" (true percentages only when they total 100) and were not bench-measured. Behaviour when a split pool goes offline is undocumented. The `sv2ChannelType` meaning (0 extended / 1 standard) is inferred. V2 on this miner is untested; there is no certificate option in the stock API.
+- **Install:** OTA-upload `esp-miner-NexusL1.bin` only if you are not already on costean.10 (it is identical), then upload `www.bin`. Over USB, flash the factory image at 0x0 (this resets settings).
 
 | File | SHA-256 |
 | --- | --- |
-| `esp-miner-factory-NexusL1-v1.0.4.4-costean.10.bin` | `5dd46a60f07a8d6fa16eab6e0cee17f7f6bdb87b439f425b9094a3b02ac4b73c` |
-| `costean-nexusl1-factory-v1.0.4.4-costean.10.zip` | `21f10a9179daf09fbc15d6c0be4eeee4248861727c5e82a677f57659efd16056` |
+| `esp-miner-factory-NexusL1-v1.0.4.4-costean.11.bin` | `ede9f55e230e880a50086a453fec19fcff43d590dd76b96f076b676d4b0dd33e` |
+| `costean-nexusl1-factory-v1.0.4.4-costean.11.zip` | `d1d96ec8e8dbd884d1ef89284e0296e394010a761fbeac630f26463690fb5696` |
 | `esp-miner-NexusL1.bin` | `2481da17c30fe02515ddfc9348e3e5fffafc4c51dd85d4c4134c8bf2ad660db8` |
-| `www.bin` | `b3c368928140ea983d2838e2b6e4e6443dc4bc85af69c7a02dbeddd0a4125296` |
+| `www.bin` | `cae8b5f504740e6b3a73f22546979d6802f6a0683f8be0b2698dd85c55a3b6ed` |

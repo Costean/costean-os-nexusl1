@@ -36,14 +36,14 @@ export function splitError(split, mode = MODE_MULTI) {
 }
 /**
  * Fields to PATCH for the pool mode, exactly like the stock Nexus UI:
- * poolMode always; 2 pools -> poolBalance = pool 1 %; 3-4 pools -> weight = split % (relative weights total 100).
+ * poolMode always; 2 pools -> poolBalance = pool 1 % (weights kept in step: pool 1 %, pool 2 %); 3-4 pools -> weight = split % (relative weights total 100).
  * Failover keeps the current poolBalance and the pools' existing weights.
  */
 export function splitPatch(mode, pools, split, currentBalance = 50) {
   const out = { poolMode: mode === MODE_MULTI ? 1 : 0, poolBalance: +currentBalance || 50 };
   const ps = pools.map(p => ({ ...p }));
   if (mode === MODE_MULTI) {
-    if (ps.length === 2) out.poolBalance = +split[0];
+    if (ps.length === 2) { out.poolBalance = +split[0]; ps.forEach((p, k) => p.weight = +split[k]); }  // balance AND weights in step
     if (ps.length >= 3) ps.forEach((p, k) => p.weight = +split[k]);
     if (ps.length === 1) ps[0].weight = 100;
   }
